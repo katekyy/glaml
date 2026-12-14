@@ -15,8 +15,13 @@
 
 -type document() :: {document, RootNode :: document_node()}.
 
-% TODO
--type yaml_error() :: any().
+% Must match `glaml.YamlError`:
+%   UnexpectedParsingError -> unexpected_parsing_error
+%   ParsingError(msg, loc: YamlErrorLoc(line, column))
+%     -> {parsing_error, Msg, {yaml_error_loc, Line, Column}}
+-type yaml_error() ::
+                    unexpected_parsing_error
+                    | {parsing_error, Message :: binary(), {yaml_error_loc, Line :: integer(), Column :: integer()}}.
 
 % public
 -spec parse_file(Path :: iolist() | binary()) -> {ok, list(document())} | {error, yaml_error()}.
@@ -28,7 +33,7 @@ parse_file(Path) ->
         throw:#yamerl_exception{errors = [First | _]} ->
             {error, map_yamerl_error(First)};
         error:_ ->
-            {error, {yaml_error, unexpected_parsing_error}}
+            {error, unexpected_parsing_error}
     end.
 
 % public
@@ -41,27 +46,31 @@ parse_string(String) ->
         throw:#yamerl_exception{errors = [First | _]} ->
             {error, map_yamerl_error(First)};
         error:_ ->
-            {error, {yaml_error, unexpected_parsing_error}}
+            {error, unexpected_parsing_error}
     end.
 
 -spec map_yamerl_error(Error :: #yamerl_parsing_error{} | #yamerl_invalid_option{}) -> yaml_error().
 map_yamerl_error(Error) ->
     case Error of
         #yamerl_parsing_error{text = undefined} ->
-            {yaml_error, unexpected_parsing_error};
+            unexpected_parsing_error;
 
         #yamerl_parsing_error{text = Message, line = undefined, column = undefined} ->
-           {yaml_error, unicode:characters_to_binary(Message), {0, 0}};
+            parsing_error(Message, 0, 0);
 
         #yamerl_parsing_error{text = Message, line = Line, column = Col} ->
-            {yaml_error, unicode:characters_to_binary(Message), {Line, Col}};
+            parsing_error(Message, Line, Col);
 
         #yamerl_invalid_option{text = undefined} ->
-            {yaml_error, unexpected_parsing_error};
+            unexpected_parsing_error;
 
         #yamerl_invalid_option{text = Message} ->
-            {yaml_error, unicode:characters_to_binary(Message), {0, 0}}
+            parsing_error(Message, 0, 0)
     end.
+
+-spec parsing_error(Message :: string(), Line :: integer(), Column :: integer()) -> yaml_error().
+parsing_error(Message, Line, Column) ->
+    {parsing_error, unicode:characters_to_binary(Message), {yaml_error_loc, Line, Column}}.
 
 -spec map_yamerl_docs(Documents :: list({yamerl_doc, any()})) -> list(document()).
 map_yamerl_docs(Documents) ->

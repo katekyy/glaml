@@ -87,3 +87,24 @@ pub fn error_test() {
   glaml.parse_selector("#invalid index")
   |> should.equal(Error(glaml.SelectorParseError))
 }
+
+pub fn parse_string_syntax_error_test() {
+  glaml.parse_string("a: 1\nb: [1,\nc: 2")
+  |> should.equal(
+    Error(glaml.ParsingError(
+      msg: "Unfinished flow collection",
+      loc: glaml.YamlErrorLoc(line: 3, column: 5),
+    )),
+  )
+}
+
+pub fn parse_file_missing_test() {
+  let assert Error(glaml.ParsingError(msg:, loc:)) =
+    glaml.parse_file("test/does_not_exist.yaml")
+
+  should.equal(
+    msg,
+    "Failed to open file \"test/does_not_exist.yaml\": no such file or directory",
+  )
+  should.equal(loc, glaml.YamlErrorLoc(line: 0, column: 0))
+}
